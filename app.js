@@ -21,18 +21,29 @@ function letterKey(l) { return LETTER_TO_KEY[l] || l; }
 let _db = null;
 let _fb = null;
 
-function initFirebase() {
-  try {
-    const { initializeApp } = window._firebaseApp;
-    const fbdb = window._firebaseDB;
-    const app = initializeApp(FIREBASE_CONFIG);
-    _db = fbdb.getDatabase(app);
-    _fb = fbdb;
-    return true;
-  } catch(e) {
-    console.error('Firebase init error:', e);
-    return false;
-  }
+let firebaseInitialized = false;
+let firebaseInitError = null;
+
+async function initFirebase() {
+  return new Promise((resolve) => {
+    try {
+      if (!window._firebaseApp || !window._firebaseDB) {
+        throw new Error("Firebase modules not loaded yet – check script order");
+      }
+      const { initializeApp } = window._firebaseApp;
+      const fbdb = window._firebaseDB;
+      const app = initializeApp(FIREBASE_CONFIG);
+      _db = fbdb.getDatabase(app);
+      _fb = fbdb;
+      firebaseInitialized = true;
+      console.log("✅ Firebase initialized successfully");
+      resolve(true);
+    } catch (e) {
+      console.error("❌ Firebase init error:", e);
+      firebaseInitError = e.message;
+      resolve(false);
+    }
+  });
 }
 
 function db() { return _db; }
