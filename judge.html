@@ -204,17 +204,33 @@ let myCode = null, lastState = null, selTeamVal = null, curQ = null;
 let qm = null, timerInt = null, history = [], category = 'all';
 let unsub = null;
 
-document.addEventListener('fb-ready', () => {
-  initFirebase();
+document.addEventListener('fb-ready', async () => {
+  // Show connecting overlay until we know it's ready
+  document.getElementById('reconnect').classList.add('show');
+
+  const ok = await initFirebase();
+  if (!ok) {
+    toast('⚠️ فشل الاتصال بقاعدة البيانات – تحقق من إعدادات Firebase', 'error');
+    document.getElementById('reconnect').classList.remove('show');
+    return;
+  }
+
   myCode = urlParam('room');
-  if (!myCode) { toast('لا يوجد رقم غرفة في الرابط!', 'error'); document.getElementById('reconnect').classList.remove('show'); return; }
+  if (!myCode) {
+    toast('❌ لا يوجد رقم غرفة في الرابط', 'error');
+    document.getElementById('reconnect').classList.remove('show');
+    return;
+  }
+
   document.getElementById('j-room').textContent = `الغرفة: ${myCode}`;
   qm = new QuestionManager();
   buildPills();
 
+  // Start watching the room
   watchRoom(myCode, onState);
-  // Short delay to confirm connection
-  setTimeout(() => document.getElementById('reconnect').classList.remove('show'), 1200);
+
+  // Hide the reconnect overlay now that everything is ready
+  document.getElementById('reconnect').classList.remove('show');
 });
 
 function buildPills() {
