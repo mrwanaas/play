@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>حرف ولون - لاعب</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.player-wrap { max-width:580px; margin:0 auto; padding:14px 14px 40px; }
+.buzz-section { display:flex; flex-direction:column; align-items:center; gap:18px; padding:24px 0; }
+.answer-wrap { display:flex; gap:8px; }
+.answer-wrap .input { flex:1; font-size:1.1rem; text-align:center; padding:14px; }
+.topbar { display:flex; align-items:center; justify-content:space-between; margin-bottom:14px; flex-wrap:wrap; gap:8px; }
+.room-lbl { font-size:.78rem; color:var(--text3); }
+</style>
+</head>
+<body>
+<div id="toasts"></div>
+<div id="reconnect" class="show"><div class="rc-box"><div class="spinner"></div><p>جاري الاتصال...</p></div></div>
+
+<!-- JOIN SCREEN (if no name in URL) -->
+<div id="join-screen" class="page-center hidden">
+  <div style="max-width:400px;width:100%;">
+    <div class="box">
+      <span class="logo mb2" style="display:block;margin-bottom:16px;font-size:2rem;">حرف ولون</span>
+      <div class="fgroup">
+        <label class="label">اسمك</label>
+        <input id="name-inp" class="input" placeholder="أدخل اسمك" maxlength="20">
+      </div>
+      <button class="btn btn-primary btn-block" onclick="confirmJoin()">انضم للعبة</button>
+    </div>
+  </div>
+</div>
+
+<!-- GAME SCREEN -->
+<div id="game-screen" class="hidden player-wrap">
+
+  <!-- Team banner -->
+  <div id="tbanner" class="tbanner mb2"></div>
+
+  <!-- Topbar -->
+  <div class="topbar">
+    <span class="room-lbl" id="room-lbl">الغرفة: ---</span>
+    <div class="scores" style="gap:8px;">
+      <div class="sc red" style="padding:8px 14px;">
+        <span class="sc-num" id="sc-r" style="font-size:1.5rem;">0</span>
+        <div class="sc-lbl">أحمر</div>
+      </div>
+      <div class="sc blue" style="padding:8px 14px;">
+        <span class="sc-num" id="sc-b" style="font-size:1.5rem;">0</span>
+        <div class="sc-lbl">أزرق</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Letters grid -->
+  <div id="lgrid" class="lgrid mb2"></div>
+
+  <!-- Phase bar -->
+  <div id="pbar" class="pbar idle mb2">⏳ انتظر الحكم...</div>
+
+  <!-- Question -->
+  <div id="qarea" class="qbox mb2 hidden">
+    <div class="qcat" id="qcat"></div>
+    <div class="qtext" id="qtext"></div>
+  </div>
+
+  <!-- Timer + buzz area -->
+  <div id="active-area" class="hidden">
+    <!-- Timer -->
+    <div class="timer-wrap mb2 tc">
+      <div class="timer-rel">
+        <svg class="timer-svg" viewBox="0 0 120 120">
+          <circle class="t-bg" cx="60" cy="60" r="50"/>
+          <circle class="t-prog" id="tprog" cx="60" cy="60" r="50"/>
+        </svg>
+        <span class="timer-num" id="tnum">10</span>
+      </div>
+      <div id="team-lbl" style="font-size:.85rem;color:var(--text2);margin-top:6px;"></div>
+    </div>
+
+    <!-- My turn: show buzz button -->
+    <div id="buzz-area" class="buzz-section hidden">
+      <p style="font-weight:700;font-size:1rem;">اضغط أسرع ما يمكن!</p>
+      <button id="buzz-btn" class="buzz-btn" onclick="doBuzz()">
+        <span style="font-size:1.8em;">⚡</span>
+        <span>زر الإجابة</span>
+      </button>
+    </div>
+
+    <!-- Not my team -->
+    <div id="watch-area" class="hidden tc" style="padding:20px 0;">
+      <p style="color:var(--text2);font-size:1rem;" id="watch-msg">الفريق الآخر يجيب...</p>
+    </div>
+  </div>
+
+  <!-- Answer input (I buzzed) -->
+  <div id="ans-area" class="box hidden mb2">
+    <p style="font-weight:700;text-align:center;margin-bottom:14px;color:var(--gold);">🎤 أنت الأول! اكتب إجابتك:</p>
+    <div class="answer-wrap">
+      <input id="ans-inp" class="input" placeholder="اكتب الإجابة هنا..." maxlength="60" dir="rtl">
+      <button class="btn btn-green" onclick="doAnswer()">إرسال</button>
+    </div>
+  </div>
+
+  <!-- Someone else buzzed -->
+  <div id="other-buzzed" class="hidden buzz-alert mb2">
+    <p style="color:var(--gold);font-weight:700;font-size:1rem;" id="other-msg">لاعب يجيب الآن...</p>
+  </div>
+
+  <!-- Waiting -->
+  <div id="wait-msg" class="tc" style="padding:30px 0;color:var(--text3);">
+    <div style="font-size:2.5rem;margin-bottom:12px;">⏳</div>
+    <p>انتظر الحكم ليطرح السؤال...</p>
+  </div>
+
+  <!-- Game ended -->
+  <div id="ended-area" class="box tc hidden">
+    <div style="font-size:3rem;margin-bottom:12px;">🏆</div>
+    <h2 style="margin-bottom:16px;">انتهت اللعبة!</h2>
+    <div class="scores mb2" style="justify-content:center;">
+      <div class="sc red"><span class="sc-num" id="end-r">0</span><div class="sc-lbl">الأحمر</div></div>
+      <div class="sc blue"><span class="sc-num" id="end-b">0</span><div class="sc-lbl">الأزرق</div></div>
+    </div>
+    <div id="winner-txt" style="font-size:1.3rem;font-weight:900;margin-top:8px;"></div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+import { getDatabase, ref, set, get, update, onValue } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js';
+window._firebaseApp = { initializeApp };
+window._firebaseDB = { getDatabase, ref, set, get, update, onValue };
+document.dispatchEvent(new Event('fb-ready'));
+</script>
+<script src="firebase-config.js"></script>
+<script src="app.js"></script>
+<script>
+let myTeam = null, myName = null, myPid = null, myCode = null;
+let lastState = null, timerInt = null, hasBuzzed = false, myTurnToAnswer = false;
+let unsub = null;
+
+document.addEventListener('fb-ready', () => {
+  initFirebase();
+
+  myCode = urlParam('room');
+  myTeam = urlParam('team');
+  const nameParam = urlParam('name');
+
+  if (nameParam) myName = decodeURIComponent(nameParam);
+  else myName = lsGet('name');
+
+  myPid = lsGet('pid') || genId();
+  lsSet('pid', myPid);
+
+  if (!myCode || !myTeam) {
+    document.getElementById('reconnect').classList.remove('show');
+    document.getElementById('join-screen').classList.remove('hidden');
+    return;
+  }
+
+  if (myName) {
+    enterGame();
+  } else {
+    document.getElementById('reconnect').classList.remove('show');
+    document.getElementById('join-screen').classList.remove('hidden');
+  }
+});
+
+function confirmJoin() {
+  const n = document.getElementById('name-inp').value.trim();
+  if (!n) { toast('أدخل اسمك', 'error'); return; }
+  myName = n;
+  lsSet('name', n);
+  document.getElementById('join-screen').classList.add('hidden');
+  enterGame();
+}
+
+async function enterGame() {
+  document.getElementById('reconnect').classList.add('show');
+  try {
+    const ok = await roomExists(myCode);
+    if (!ok) {
+      document.getElementById('reconnect').classList.remove('show');
+      toast('الغرفة غير موجودة', 'error');
+      document.getElementById('join-screen').classList.remove('hidden');
+      return;
+    }
+    // Register player
+    await joinTeam(myCode, myTeam, myName, myPid);
+
+    document.getElementById('reconnect').classList.remove('show');
+    document.getElementById('join-screen').classList.add('hidden');
+    document.getElementById('game-screen').classList.remove('hidden');
+
+    // Team banner
+    const b = document.getElementById('tbanner');
+    b.className = `tbanner ${myTeam}`;
+    b.innerHTML = `<span>${myTeam==='red'?'🔴 الفريق الأحمر':'🔵 الفريق الأزرق'}</span><span style="font-size:.9rem;font-weight:400;">مرحباً ${myName}!</span>`;
+
+    document.getElementById('room-lbl').textContent = `الغرفة: ${myCode}`;
+
+    // Set buzz button color
+    document.getElementById('buzz-btn').className = `buzz-btn ${myTeam}`;
+
+    // Watch room
+    if (unsub) unsub();
+    unsub = watchRoom(myCode, onState);
+
+    toast(`انضممت للفريق ${myTeam==='red'?'الأحمر':'الأزرق'}!`, 'success');
+  } catch(e) {
+    document.getElementById('reconnect').classList.remove('show');
+    toast('خطأ في الاتصال', 'error');
+    console.error(e);
+  }
+}
+
+function onState(state) {
+  lastState = state;
+
+  // Scores
+  document.getElementById('sc-r').textContent = state.teams?.red?.score || 0;
+  document.getElementById('sc-b').textContent = state.teams?.blue?.score || 0;
+
+  // Letters
+  renderLetters('lgrid', state.letters, state.question?.firstLetter);
+
+  if (state.status === 'ended') { showEnded(state); return; }
+
+  const round = state.round || {};
+  const q = state.question;
+  const phase = round.phase || 'idle';
+
+  // Reset all sections
+  hide('qarea','active-area','buzz-area','watch-area','ans-area','other-buzzed','wait-msg','ended-area');
+
+  const pbar = document.getElementById('pbar');
+
+  if (phase === 'idle') {
+    hasBuzzed = false; myTurnToAnswer = false;
+    pbar.className = 'pbar idle mb2';
+    pbar.textContent = '⏳ انتظر الحكم...';
+    show('wait-msg');
+    stopTimer();
+    return;
+  }
+
+  if (phase === 'question_ready') {
+    hasBuzzed = false; myTurnToAnswer = false;
+    pbar.className = 'pbar ready mb2';
+    pbar.textContent = '📋 السؤال جاهز - انتظر بدء المؤقت';
+    show('qarea');
+    if (q) {
+      document.getElementById('qcat').textContent = q.category || '';
+      document.getElementById('qtext').textContent = q.question;
+    }
+    stopTimer();
+    return;
+  }
+
+  // Show question
+  if (q) {
+    show('qarea');
+    document.getElementById('qcat').textContent = q.category || '';
+    document.getElementById('qtext').textContent = q.question;
+  }
+
+  if (phase === 'active') {
+    show('active-area');
+    const isMyTeam = round.activeTeam === myTeam;
+    const tname = round.activeTeam === 'red' ? '🔴 الفريق الأحمر' : '🔵 الفريق الأزرق';
+    pbar.className = 'pbar active mb2';
+    pbar.textContent = isMyTeam ? '⚡ دورك! اضغط الزر!' : `⏳ ${tname} يجيب`;
+    document.getElementById('team-lbl').textContent = `يجيب الآن: ${tname}`;
+
+    if (isMyTeam && !hasBuzzed) {
+      show('buzz-area');
+      document.getElementById('buzz-btn').disabled = false;
+    } else {
+      show('watch-area');
+      document.getElementById('watch-msg').textContent = isMyTeam ? 'انتهى وقتك للضغط' : `${tname} يحاول الإجابة`;
+    }
+    startTimer(round.timerEnd);
+  }
+
+  if (phase === 'buzzed') {
+    show('active-area');
+    stopTimer();
+    hide('buzz-area','watch-area');
+    const iMe = round.buzzedBy === myName && round.buzzedTeam === myTeam;
+    if (iMe) {
+      myTurnToAnswer = true;
+      pbar.className = 'pbar buzzed mb2';
+      pbar.textContent = '🎤 أنت الأول! اكتب إجابتك!';
+      show('ans-area');
+      document.getElementById('ans-inp').focus();
+    } else {
+      pbar.className = 'pbar buzzed mb2';
+      pbar.textContent = `🎤 ${round.buzzedBy || 'لاعب'} يجيب...`;
+      show('other-buzzed');
+      const who = `${round.buzzedBy} (${round.buzzedTeam==='red'?'🔴 الأحمر':'🔵 الأزرق'})`;
+      document.getElementById('other-msg').textContent = `${who} يجيب الآن - انتظر!`;
+    }
+  }
+
+  if (phase === 'answered') {
+    stopTimer();
+    pbar.className = 'pbar answered mb2';
+    const iMe = round.buzzedBy === myName && round.buzzedTeam === myTeam;
+    pbar.textContent = iMe ? '✅ تم إرسال إجابتك - ينتظر حكم الحكم' : `انتظار حكم الحكم على إجابة ${round.buzzedBy || ''}`;
+    hide('buzz-area','ans-area');
+    show('other-buzzed');
+    document.getElementById('other-msg').textContent = iMe
+      ? '✅ إجابتك وصلت - انتظر الحكم'
+      : `${round.buzzedBy} أجاب - ينتظر حكم الحكم`;
+  }
+}
+
+async function doBuzz() {
+  if (hasBuzzed) return;
+  const round = lastState?.round;
+  if (!round || round.phase !== 'active' || round.activeTeam !== myTeam) return;
+  hasBuzzed = true;
+  document.getElementById('buzz-btn').disabled = true;
+  soundBuzz();
+  const ok = await buzzIn(myCode, myName, myTeam);
+  if (!ok) {
+    hasBuzzed = false;
+    document.getElementById('buzz-btn').disabled = false;
+    toast('لاعب آخر كان أسرع!', 'warning');
+  } else {
+    toast('ضغطت! اكتب إجابتك!', 'success');
+  }
+}
+
+async function doAnswer() {
+  const ans = document.getElementById('ans-inp').value.trim();
+  if (!ans) { toast('اكتب الإجابة', 'error'); return; }
+  await submitAnswer(myCode, ans);
+  document.getElementById('ans-inp').value = '';
+  toast('تم إرسال إجابتك!', 'success');
+}
+
+function startTimer(end) {
+  stopTimer();
+  if (!end) return;
+  const update = () => {
+    const left = timeLeft(end);
+    document.getElementById('tnum').textContent = left;
+    const prog = document.getElementById('tprog');
+    prog.style.strokeDashoffset = 314 * (1 - left / 10);
+    prog.className = 't-prog' + (left <= 3 ? ' urgent' : left <= 6 ? ' warn' : '');
+    if (left <= 3 && left > 0) soundTick();
+  };
+  update();
+  timerInt = setInterval(update, 500);
+}
+
+function stopTimer() {
+  if (timerInt) { clearInterval(timerInt); timerInt = null; }
+}
+
+function showEnded(state) {
+  stopTimer();
+  hide('active-area','buzz-area','ans-area','other-buzzed','wait-msg','qarea','pbar');
+  show('ended-area');
+  const r = state.teams?.red?.score || 0, b = state.teams?.blue?.score || 0;
+  document.getElementById('end-r').textContent = r;
+  document.getElementById('end-b').textContent = b;
+  let txt = r > b ? '🔴 الفريق الأحمر يفوز!' : b > r ? '🔵 الفريق الأزرق يفوز!' : '🤝 تعادل!';
+  if ((r > b && myTeam === 'red') || (b > r && myTeam === 'blue')) { txt = '🏆 فريقك فاز! تهانينا!'; soundCorrect(); }
+  document.getElementById('winner-txt').textContent = txt;
+}
+
+function show(...ids) { ids.forEach(id => { const e = document.getElementById(id); if(e) e.classList.remove('hidden'); }); }
+function hide(...ids) { ids.forEach(id => { const e = document.getElementById(id); if(e) e.classList.add('hidden'); }); }
+
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && myTurnToAnswer) doAnswer(); });
+</script>
+</body>
+</html>
